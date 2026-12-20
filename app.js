@@ -83,7 +83,8 @@
   function hm(date, tz, day) {
     if (!date) return '—';
     const p = localParts(date, tz);
-    let s = D(pad(p.h) + ':' + pad(p.mi));
+    // 12-hour clock: सकाळी / दुपारी / रात्री words in Marathi and Hindi, AM / PM in English
+    let s = I.clock(p.h, p.mi);
     if (day && (p.d !== day.d || p.m !== day.m)) s += ` (${t('dateTa', { d: D(p.d) })})`;
     return s;
   }
@@ -149,6 +150,7 @@
       $('grid').querySelectorAll('.cell.sel').forEach((x) => x.classList.remove('sel'));
       c.classList.add('sel');
       drawDay();
+      scrollToDay();
     }));
     // lunar months, shaka and samvatsar running in this Gregorian month
     const names = [], years = [];
@@ -161,6 +163,16 @@
     $('monthInfo').textContent = `${names.join(' / ')} · ${years.join(' / ')} · ${pl.name}`;
     drawDay();
     drawFestivals();
+  }
+
+  // bring the day's card into view, just below the sticky header
+  function scrollToDay() {
+    const card = $('dayCard'), head = document.querySelector('.top');
+    if (!card) return;
+    // scrollIntoView works whichever element is the scroller (window, or body in some WebViews)
+    card.style.scrollMarginTop = ((head ? head.offsetHeight : 0) + 8) + 'px';
+    // an instant jump: a smooth scroll can be cancelled on slow phones while the page is busy
+    card.scrollIntoView({ block: 'start' });
   }
 
   // "A till 10:20, then B till ..." — every element touching this sunrise-to-sunrise day
@@ -211,7 +223,9 @@
     $('gWhen').addEventListener('change', redraw);
     $('gCustom').addEventListener('change', redraw);
     $('gCustomWrap').hidden = when !== 'custom';
-    drawGraha(d, pl);
+    // planet positions take a moment: draw them after the card is on screen, so scrolling starts at once
+    $('graha').innerHTML = `<p class="loading">${t('computing')}</p>`;
+    setTimeout(() => drawGraha(d, pl), 350);
   }
 
   // ---------- exact planet positions (स्पष्ट ग्रह) for a day ----------
@@ -322,7 +336,7 @@
     }
 
     let html = `<div class="card"><h2>${esc(k.name || t('kDefault'))}</h2>
-      <p class="muted">${D(pad(d))}-${D(pad(mo))}-${D(y)}, ${D(k.time)} · ${esc(pl.name)} · ${isKP ? t('kKP', { m: methodName() }) : t('kTrad')}</p>
+      <p class="muted">${D(pad(d))}-${D(pad(mo))}-${D(y)}, ${I.clock(hh, mi)} · ${esc(pl.name)} · ${isKP ? t('kKP', { m: methodName() }) : t('kTrad')}</p>
       <p class="ayan">${t('ayanamsa', { m: methodName() })}: <b>${dms(c.ayanamsa)}</b></p>
       ${chartSVG(inHouse, signOfHouse)}
       <table class="kv">
@@ -409,7 +423,7 @@
     showDay(y, m, d) {
       document.querySelector('.tabs button[data-tab="month"]').click();
       selDay = d; setYM(y, m);
-      setTimeout(() => { const c = $('dayCard'); if (c) c.scrollIntoView({ behavior: 'smooth' }); }, 1200);
+      setTimeout(scrollToDay, 1200);
     },
   };
 

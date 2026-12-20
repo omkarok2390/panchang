@@ -273,8 +273,12 @@
         add(dd.weekday === 2 ? 'angaraki' : 'sankashti');
         vr.add('sankashti');
       }
-      if (dd.sankranti) add(dd.sankranti.rashi === 9 ? 'makar' : 'sankranti:' + dd.sankranti.rashi);
-      if (dd.sankranti && dd.sankranti.rashi === 9) vr.add('festival');
+      // Sankranti is kept on the day it happens; if the Sun changes sign after sunset,
+      // its punya kaal and the festival move to the next day (e.g. Makar Sankranti 2027: 14 Jan 9:10 pm -> 15 Jan)
+      const sk = dd.sankranti && dd.sankranti.time <= dd.sunset ? dd.sankranti
+        : (prev && prev.sankranti && prev.sankranti.time > prev.sunset ? prev.sankranti : null);
+      if (sk) add(sk.rashi === 9 ? 'makar' : 'sankranti:' + sk.rashi);
+      if (sk && sk.rashi === 9) vr.add('festival');
       dd.festivals = list;
       dd.vrats = Array.from(vr);
     });
