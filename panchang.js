@@ -223,9 +223,9 @@
   // pradosh = evening after sunset; nishita = midnight
   const FEST = [
     [0, 1, 'gudi'], [0, 9, 'ramnavami', 'madhyahna'], [0, 15, 'hanuman'],
-    [1, 3, 'akshaya'], [2, 15, 'vatpurnima'], [3, 11, 'ashadhi'],
+    [1, 3, 'akshaya'], [2, 15, 'vatpurnima', 'madhyahna'], [3, 11, 'ashadhi'],
     [3, 15, 'gurupurnima'], [4, 5, 'nagpanchami'], [4, 15, 'rakhi'],
-    [4, 23, 'janmashtami', 'nishita'], [5, 3, 'hartalika'], [5, 4, 'ganesh', 'madhyahna'],
+    [4, 23, 'janmashtami'], [5, 3, 'hartalika'], [5, 4, 'ganesh', 'madhyahna'],
     [5, 14, 'anant'], [6, 1, 'ghatasthapana'], [6, 10, 'dasara', 'aparahna'],
     [6, 15, 'kojagiri', 'nishita'], [6, 28, 'dhanteras', 'pradosh'], [6, 29, 'narak'],
     [6, 30, 'lakshmi', 'pradosh'], [7, 1, 'balipratipada'], [7, 2, 'bhaubeej'],
@@ -235,7 +235,7 @@
 
   function festivals(days) {
     days.forEach((dd, i) => {
-      const prev = days[i - 1];
+      const prev = days[i - 1], next = days[i + 1];
       const list = [];
       const add = (x) => { if (!list.includes(x)) list.push(x); };
       const vr = new Set(); // vrat keys for reminders
@@ -259,17 +259,24 @@
         if (!named && t === 30) add('amavasya');
       }
       // other times of day: the first day whose chosen moment falls in the tithi
+      // If in some year the tithi is never running at that moment (it begins after it one
+      // day and ends before it the next), fall back to the sunrise tithi.
+      const udaya = (ti, mi) => ts.some((x) => x.t === ti && (mi === undefined || (x.mon.idx === mi && !x.mon.adhik))) &&
+        !(repeat && dd.tithi[0].n === ti && ts.length === 1);
       for (const [mi, ti, name, rule] of FEST) {
         if (!rule) continue;
         const ok = (x) => x && x.at[rule].t === ti && x.at[rule].idx === mi && !x.at[rule].adhik;
-        if (ok(dd) && !ok(prev)) { add(name); vr.add('festival'); }
+        if ((ok(dd) && !ok(prev)) || (!ok(prev) && !ok(dd) && !ok(next) && udaya(ti, mi))) { add(name); vr.add('festival'); }
       }
       // monthly vrats judged at another time of day: first day the moment falls in the tithi
-      const first = (rule, tset) => tset.includes(dd.at[rule].t) && !(prev && tset.includes(prev.at[rule].t));
+      const hit = (x, rule, tset) => x && tset.includes(x.at[rule].t);
+      const first = (rule, tset) => (hit(dd, rule, tset) && !hit(prev, rule, tset)) ||
+        (!hit(prev, rule, tset) && !hit(dd, rule, tset) && !hit(next, rule, tset) && tset.some((tt) => udaya(tt)));
       if (first('madhyahna', [4])) { vr.add('vinayaki'); if (!list.includes('ganesh')) add('vinayaki'); }
       if (first('pradosh', [13, 28])) { vr.add('pradosh'); add(dd.weekday === 1 ? 'som_pradosh' : dd.weekday === 6 ? 'shani_pradosh' : 'pradosh'); }
       if (first('nishita', [29])) { vr.add('shivratri'); if (!list.includes('mahashivratri')) add('shivratri'); }
-      if (dd.moonriseTithi === 19 && !(prev && prev.moonriseTithi === 19)) {
+      const mr19 = (x) => x && x.moonriseTithi === 19;
+      if ((mr19(dd) && !mr19(prev)) || (!mr19(prev) && !mr19(dd) && !mr19(next) && udaya(19))) {
         add(dd.weekday === 2 ? 'angaraki' : 'sankashti');
         vr.add('sankashti');
       }
@@ -328,9 +335,10 @@
     const prev = day(pd.getUTCFullYear(), pd.getUTCMonth() + 1, pd.getUTCDate(), place, mode);
     const all = [prev];
     for (let d = 1; d <= n; d++) all.push(day(y, m, d, place, mode));
+    const nd = new Date(Date.UTC(y, m - 1, n + 1));
+    all.push(day(nd.getUTCFullYear(), nd.getUTCMonth() + 1, nd.getUTCDate(), place, mode));
     festivals(all);
-    all.shift();
-    return all;
+    return all.slice(1, -1);
   }
 
   const DEVA = '०१२३४५६७८९';
