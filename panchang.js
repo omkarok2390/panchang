@@ -178,17 +178,17 @@
 
     // paksha and tithi number at sunrise (udaya tithi)
     const t = out.tithi[0].n;
-    out.paksha = t <= 15 ? 'शुक्ल' : 'कृष्ण';
+    out.paksha = t <= 15 ? 'shukla' : 'krishna';
     out.tithiShort = (t <= 15 ? 'शु.' : 'कृ.') + ' ' + toDeva(t === 15 ? 15 : t === 30 ? 30 : ((t - 1) % 15) + 1);
 
     const lm = lunarMonth(sunrise, mode);
     out.month = { idx: lm.idx, adhik: lm.adhik, name: (lm.adhik ? 'अधिक ' : '') + MONTH[lm.idx] };
-    out.ritu = RITU[Math.floor(lm.idx / 2)];
-    out.ayana = (out.sunRashi.n >= 9 || out.sunRashi.n <= 2) ? 'उत्तरायण' : 'दक्षिणायन';
+    out.ritu = Math.floor(lm.idx / 2);
+    out.ayana = (out.sunRashi.n >= 9 || out.sunRashi.n <= 2) ? 'uttar' : 'dakshin';
     // Shaka year starts at (nija) Chaitra shukla pratipada
     const before = (m <= 4 && lm.idx >= 8) || (lm.idx === 0 && lm.adhik);
     out.shaka = y - (before ? 79 : 78);
-    out.samvatsar = SAMVATSAR[(out.shaka + 11) % 60];
+    out.samvatsar = (out.shaka + 11) % 60;
 
     // Rahu kaal etc: eighths of the daytime
     const part = (sunset - sunrise) / 8;
@@ -222,15 +222,15 @@
   // sunrise = udaya tithi; madhyahna = midday; aparahna = afternoon;
   // pradosh = evening after sunset; nishita = midnight
   const FEST = [
-    [0, 1, 'गुढीपाडवा'], [0, 9, 'श्रीराम नवमी', 'madhyahna'], [0, 15, 'हनुमान जयंती'],
-    [1, 3, 'अक्षय्य तृतीया'], [2, 15, 'वटपौर्णिमा'], [3, 11, 'आषाढी एकादशी'],
-    [3, 15, 'गुरुपौर्णिमा'], [4, 5, 'नागपंचमी'], [4, 15, 'नारळी पौर्णिमा / रक्षाबंधन'],
-    [4, 23, 'गोकुळाष्टमी', 'nishita'], [5, 3, 'हरितालिका'], [5, 4, 'श्री गणेश चतुर्थी', 'madhyahna'],
-    [5, 14, 'अनंत चतुर्दशी'], [6, 1, 'घटस्थापना (नवरात्र)'], [6, 10, 'विजयादशमी (दसरा)', 'aparahna'],
-    [6, 15, 'कोजागरी पौर्णिमा', 'nishita'], [6, 28, 'धनत्रयोदशी', 'pradosh'], [6, 29, 'नरक चतुर्दशी'],
-    [6, 30, 'लक्ष्मीपूजन', 'pradosh'], [7, 1, 'बलिप्रतिपदा (पाडवा)'], [7, 2, 'भाऊबीज'],
-    [7, 11, 'कार्तिकी एकादशी'], [7, 15, 'त्रिपुरारी पौर्णिमा'], [8, 15, 'दत्त जयंती', 'pradosh'],
-    [10, 5, 'वसंत पंचमी'], [10, 29, 'महाशिवरात्री', 'nishita'], [11, 15, 'होळी', 'pradosh'],
+    [0, 1, 'gudi'], [0, 9, 'ramnavami', 'madhyahna'], [0, 15, 'hanuman'],
+    [1, 3, 'akshaya'], [2, 15, 'vatpurnima'], [3, 11, 'ashadhi'],
+    [3, 15, 'gurupurnima'], [4, 5, 'nagpanchami'], [4, 15, 'rakhi'],
+    [4, 23, 'janmashtami', 'nishita'], [5, 3, 'hartalika'], [5, 4, 'ganesh', 'madhyahna'],
+    [5, 14, 'anant'], [6, 1, 'ghatasthapana'], [6, 10, 'dasara', 'aparahna'],
+    [6, 15, 'kojagiri', 'nishita'], [6, 28, 'dhanteras', 'pradosh'], [6, 29, 'narak'],
+    [6, 30, 'lakshmi', 'pradosh'], [7, 1, 'balipratipada'], [7, 2, 'bhaubeej'],
+    [7, 11, 'kartiki'], [7, 15, 'tripurari'], [8, 15, 'datta', 'pradosh'],
+    [10, 5, 'vasant'], [10, 29, 'mahashivratri', 'nishita'], [11, 15, 'holi', 'pradosh'],
   ];
 
   function festivals(days) {
@@ -254,9 +254,9 @@
         if (!mon.adhik) {
           for (const [mi, ti, name, rule] of FEST) if (!rule && mi === mon.idx && ti === t) { add(name); vr.add('festival'); }
         }
-        if (!named && (t === 11 || t === 26)) add('एकादशी');
-        if (!named && t === 15) add('पौर्णिमा');
-        if (!named && t === 30) add('अमावास्या');
+        if (!named && (t === 11 || t === 26)) add('ekadashi');
+        if (!named && t === 15) add('purnima');
+        if (!named && t === 30) add('amavasya');
       }
       // other times of day: the first day whose chosen moment falls in the tithi
       for (const [mi, ti, name, rule] of FEST) {
@@ -266,14 +266,14 @@
       }
       // monthly vrats judged at another time of day: first day the moment falls in the tithi
       const first = (rule, tset) => tset.includes(dd.at[rule].t) && !(prev && tset.includes(prev.at[rule].t));
-      if (first('madhyahna', [4])) { vr.add('vinayaki'); if (!list.some((x) => x.includes('गणेश'))) add('विनायकी चतुर्थी'); }
-      if (first('pradosh', [13, 28])) { vr.add('pradosh'); add(dd.weekday === 1 ? 'सोम प्रदोष' : dd.weekday === 6 ? 'शनि प्रदोष' : 'प्रदोष'); }
-      if (first('nishita', [29])) { vr.add('shivratri'); if (!list.includes('महाशिवरात्री')) add('मासिक शिवरात्री'); }
+      if (first('madhyahna', [4])) { vr.add('vinayaki'); if (!list.includes('ganesh')) add('vinayaki'); }
+      if (first('pradosh', [13, 28])) { vr.add('pradosh'); add(dd.weekday === 1 ? 'som_pradosh' : dd.weekday === 6 ? 'shani_pradosh' : 'pradosh'); }
+      if (first('nishita', [29])) { vr.add('shivratri'); if (!list.includes('mahashivratri')) add('shivratri'); }
       if (dd.moonriseTithi === 19 && !(prev && prev.moonriseTithi === 19)) {
-        add(dd.weekday === 2 ? 'अंगारकी संकष्टी चतुर्थी' : 'संकष्टी चतुर्थी');
+        add(dd.weekday === 2 ? 'angaraki' : 'sankashti');
         vr.add('sankashti');
       }
-      if (dd.sankranti) add(dd.sankranti.rashi === 9 ? 'मकर संक्रांत' : dd.sankranti.name + ' संक्रांत');
+      if (dd.sankranti) add(dd.sankranti.rashi === 9 ? 'makar' : 'sankranti:' + dd.sankranti.rashi);
       if (dd.sankranti && dd.sankranti.rashi === 9) vr.add('festival');
       dd.festivals = list;
       dd.vrats = Array.from(vr);

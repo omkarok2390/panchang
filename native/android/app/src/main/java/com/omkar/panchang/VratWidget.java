@@ -41,10 +41,15 @@ public class VratWidget extends AppWidgetProvider {
         v.setOnClickPendingIntent(R.id.w_root, pi);
 
         SharedPreferences sp = ctx.getSharedPreferences("CapacitorStorage", Context.MODE_PRIVATE);
-        JSONObject days = null;
+        JSONObject days = null, labels = null;
         try {
-            days = new JSONObject(sp.getString("widget", "{}")).optJSONObject("days");
+            JSONObject all = new JSONObject(sp.getString("widget", "{}"));
+            days = all.optJSONObject("days");
+            labels = all.optJSONObject("labels");
         } catch (Exception ignored) { }
+        if (labels == null) labels = new JSONObject();
+        String lToday = labels.optString("today", "आज"), lTomorrow = labels.optString("tomorrow", "उद्या");
+        String lStale = labels.optString("stale", "माहिती जुनी झाली — ॲप एकदा उघडा");
 
         SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
         Calendar c = Calendar.getInstance();
@@ -54,13 +59,13 @@ public class VratWidget extends AppWidgetProvider {
 
         if (today == null) {
             v.setTextViewText(R.id.w_date, "पंचांग");
-            v.setTextViewText(R.id.w_tithi, "माहिती जुनी झाली — ॲप एकदा उघडा");
+            v.setTextViewText(R.id.w_tithi, lStale);
             v.setViewVisibility(R.id.w_vrat, View.GONE);
             v.setViewVisibility(R.id.w_extra, View.GONE);
             v.setTextViewText(R.id.w_tomorrow, "");
             return v;
         }
-        v.setTextViewText(R.id.w_date, "आज · " + today.optString("l"));
+        v.setTextViewText(R.id.w_date, lToday + " · " + today.optString("l"));
         v.setTextViewText(R.id.w_tithi, today.optString("t"));
         String vrat = today.optString("v");
         v.setViewVisibility(R.id.w_vrat, vrat.isEmpty() ? View.GONE : View.VISIBLE);
@@ -70,7 +75,7 @@ public class VratWidget extends AppWidgetProvider {
         v.setTextViewText(R.id.w_extra, extra);
         String tv = tomorrow == null ? "" : tomorrow.optString("v");
         v.setTextViewText(R.id.w_tomorrow, tomorrow == null ? ""
-                : "उद्या: " + (tv.isEmpty() ? tomorrow.optString("t") : "🙏 " + tv));
+                : lTomorrow + ": " + (tv.isEmpty() ? tomorrow.optString("t") : "🙏 " + tv));
         return v;
     }
 }

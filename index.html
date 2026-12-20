@@ -2,10 +2,12 @@
 <html lang="mr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>पंचांग</title>
 <meta name="description" content="कोणत्याही महिन्याचं, कोणत्याही वर्षाचं पंचांग आणि कुंडली — पारंपरिक व KP पद्धत">
-<meta name="theme-color" content="#9c2a12">
+<meta name="theme-color" content="#d9560b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -13,42 +15,45 @@
 </head>
 <body>
 <header class="top">
-  <h1>पंचांग</h1>
+  <div class="toprow">
+    <h1 data-i18n="appTitle">पंचांग</h1>
+    <select id="lang" class="langsel" data-i18n-aria="lang" aria-label="भाषा"></select>
+  </div>
   <nav class="tabs" role="tablist">
-    <button role="tab" data-tab="month" class="on">पंचांग</button>
-    <button role="tab" data-tab="vrat">माझे व्रत</button>
-    <button role="tab" data-tab="kundali">कुंडली</button>
-    <button role="tab" data-tab="info">माहिती</button>
+    <button role="tab" data-tab="month" class="on" data-i18n="tabMonth">पंचांग</button>
+    <button role="tab" data-tab="vrat" data-i18n="tabVrat">माझे व्रत</button>
+    <button role="tab" data-tab="kundali" data-i18n="tabKundali">कुंडली</button>
+    <button role="tab" data-tab="info" data-i18n="tabInfo">माहिती</button>
   </nav>
 </header>
 
 <main>
   <section class="settings">
-    <label>पद्धत
+    <label><span data-i18n="method">पद्धत</span>
       <select id="method">
-        <option value="lahiri">पारंपरिक (चित्रपक्ष / लाहिरी)</option>
-        <option value="kp">कृष्णमूर्ती (KP)</option>
-        <option value="kpnew">कृष्णमूर्ती — KP-नवीन</option>
+        <option value="lahiri" data-i18n="mLahiri">पारंपरिक (चित्रपक्ष / लाहिरी)</option>
+        <option value="kp" data-i18n="mKP">कृष्णमूर्ती (KP)</option>
+        <option value="kpnew" data-i18n="mKPNew">कृष्णमूर्ती — KP-नवीन</option>
       </select>
     </label>
-    <label>गाव
+    <label><span data-i18n="place">गाव</span>
       <select id="city"></select>
     </label>
     <div id="custom" class="custom" hidden>
-      <label>अक्षांश <input id="lat" type="number" step="0.0001" inputmode="decimal"></label>
-      <label>रेखांश <input id="lon" type="number" step="0.0001" inputmode="decimal"></label>
-      <label>टाइम झोन (तास) <input id="tz" type="number" step="0.25" inputmode="decimal"></label>
+      <label><span data-i18n="lat">अक्षांश</span> <input id="lat" type="number" step="0.0001" inputmode="decimal"></label>
+      <label><span data-i18n="lon">रेखांश</span> <input id="lon" type="number" step="0.0001" inputmode="decimal"></label>
+      <label><span data-i18n="tz">टाइम झोन (तास)</span> <input id="tz" type="number" step="0.25" inputmode="decimal"></label>
     </div>
   </section>
 
   <!-- ===== Month ===== -->
   <section id="tab-month" class="tab">
     <div class="monthbar">
-      <button id="prev" aria-label="मागचा महिना">◀</button>
+      <button id="prev" data-i18n-aria="prevMonth" aria-label="मागचा महिना">◀</button>
       <select id="mon"></select>
       <input id="year" type="number" min="1800" max="2200" inputmode="numeric">
-      <button id="next" aria-label="पुढचा महिना">▶</button>
-      <button id="today" class="small">आज</button>
+      <button id="next" data-i18n-aria="nextMonth" aria-label="पुढचा महिना">▶</button>
+      <button id="today" class="small" data-i18n="today">आज</button>
     </div>
     <p id="monthInfo" class="muted"></p>
     <div id="grid" class="grid"></div>
@@ -59,68 +64,44 @@
   <!-- ===== My vrats and reminders ===== -->
   <section id="tab-vrat" class="tab" hidden>
     <div class="card">
-      <h2>मी कोणती व्रतं करतो</h2>
+      <h2 data-i18n="vChoose">मी कोणती व्रतं करतो</h2>
       <div id="vratChecks" class="checks"></div>
     </div>
     <div class="card">
-      <h2>आठवण (सूचना)</h2>
+      <h2 data-i18n="vRemind">आठवण (सूचना)</h2>
       <div class="rem">
-        <label class="row"><span>आदल्या दिवशी संध्याकाळी</span><input id="tEve" type="time" step="60"></label>
-        <label class="row"><span><input id="onMorn" type="checkbox"> त्या दिवशी सकाळी उठल्यावर</span><input id="tMorn" type="time" step="60"></label>
-        <label class="row"><span><input id="onBreak" type="checkbox"> उपवास सोडायच्या वेळी (एकादशी पारणे, संकष्टी चंद्रोदय)</span></label>
-        <label class="row"><span><input id="onRepeat" type="checkbox"> "लक्षात आलं" दाबलं नाही तर रात्री ९ ला पुन्हा सांगा</span></label>
+        <label class="row"><span data-i18n="vEve">आदल्या दिवशी संध्याकाळी</span><input id="tEve" type="time" step="60"></label>
+        <label class="row"><span><input id="onMorn" type="checkbox"> <i data-i18n="vMorn">त्या दिवशी सकाळी उठल्यावर</i></span><input id="tMorn" type="time" step="60"></label>
+        <label class="row"><span><input id="onBreak" type="checkbox"> <i data-i18n="vBreak"></i></span></label>
+        <label class="row"><span><input id="onRepeat" type="checkbox"> <i data-i18n="vRepeat"></i></span></label>
       </div>
       <div id="notifBox"></div>
     </div>
     <div class="card">
-      <h2>iPhone / Calendar</h2>
+      <h2 data-i18n="calTitle">iPhone / Calendar</h2>
       <div id="calBox"></div>
     </div>
     <div class="card">
-      <h2>पुढची व्रतं</h2>
-      <div id="vratList"><p class="loading">हिशोब चालू आहे…</p></div>
+      <h2 data-i18n="vComing">पुढची व्रतं</h2>
+      <div id="vratList"></div>
     </div>
   </section>
 
   <!-- ===== Kundali ===== -->
   <section id="tab-kundali" class="tab" hidden>
     <form id="kform" class="card kform">
-      <label>नाव <input id="kname" type="text" autocomplete="off"></label>
-      <label>जन्म तारीख <input id="kdate" type="date" required min="1800-01-01" max="2200-12-31"></label>
-      <label>जन्म वेळ <input id="ktime" type="time" step="60" required></label>
-      <p class="muted">गाव आणि पद्धत वरच्या निवडीतून घेतली जाते.</p>
-      <button type="submit" class="primary">कुंडली बनवा</button>
+      <label><span data-i18n="kName">नाव</span> <input id="kname" type="text" autocomplete="off"></label>
+      <label><span data-i18n="kDate">जन्म तारीख</span> <input id="kdate" type="date" required min="1800-01-01" max="2200-12-31"></label>
+      <label><span data-i18n="kTime">जन्म वेळ</span> <input id="ktime" type="time" step="60" required></label>
+      <p class="muted" data-i18n="kNote"></p>
+      <button type="submit" class="primary" data-i18n="kMake">कुंडली बनवा</button>
     </form>
     <div id="kout"></div>
   </section>
 
   <!-- ===== Info ===== -->
   <section id="tab-info" class="tab" hidden>
-    <div class="card prose">
-      <h2>हे ॲप काय करतं</h2>
-      <p>कोणत्याही वर्षाचं (इ.स. १८०० ते २२००) कोणत्याही महिन्याचं पंचांग आणि कोणाचीही कुंडली, तुमच्या गावाच्या सूर्योदयानुसार. सगळा हिशोब फोनमध्येच होतो; पहिल्या वापरानंतर इंटरनेट लागत नाही.</p>
-      <h2>दोन पद्धती</h2>
-      <p><b>पारंपरिक (चित्रपक्ष / लाहिरी)</b> — महाराष्ट्रातली बहुतेक छापील पंचांगं याच अयनांशावर चालतात. कुंडली राशी-कुंडली (लग्न ज्या राशीत तो पहिला भाव).</p>
-      <p><b>कृष्णमूर्ती (KP)</b> — KP अयनांश, प्लॅसिडस भाव, आणि प्रत्येक ग्रह/भावाचा राशी स्वामी, नक्षत्र स्वामी, उपस्वामी (सब-लॉर्ड).</p>
-      <p><b>KP-नवीन</b> — KP सारखंच, फक्त अयनांश सुमारे ७२ विकला (१ कलेपेक्षा थोडा जास्त) मोठा. काही KP ज्योतिषी हा वापरतात; उपस्वामी सीमेजवळ असेल तर निकाल बदलू शकतो.</p>
-      <p>तिथी आणि करण दोन्ही पद्धतींत सारखेच येतात (ते फक्त चंद्र-सूर्य अंतरावर ठरतात). नक्षत्र, योग, राशी यांच्या वेळा काही मिनिटांनी बदलतात.</p>
-      <h2>शब्दकोश</h2>
-      <dl>
-        <dt>तिथी</dt><dd>चंद्र सूर्यापासून दर १२° पुढे गेला की एक तिथी. महिन्यात ३०.</dd>
-        <dt>नक्षत्र</dt><dd>चंद्र आकाशातल्या २७ भागांपैकी कोणत्या भागात आहे.</dd>
-        <dt>योग</dt><dd>सूर्य + चंद्र यांच्या अंशांची बेरीज, २७ भाग.</dd>
-        <dt>करण</dt><dd>अर्धी तिथी.</dd>
-        <dt>अयनांश (Ayanamsa)</dt><dd>पाश्चात्य आणि भारतीय राशीचक्रातला फरक (सध्या सुमारे २४°). पद्धतीनुसार थोडा वेगळा.</dd>
-        <dt>लग्न (Ascendant)</dt><dd>जन्माच्या क्षणी पूर्व क्षितिजावर उगवत असलेली राशी.</dd>
-        <dt>उपस्वामी (Sub-lord)</dt><dd>KP मध्ये नक्षत्राचे ९ असमान भाग; त्या भागाचा स्वामी.</dd>
-        <dt>राहुकाळ</dt><dd>दिवसाच्या ८ भागांपैकी एक, नवीन कामासाठी टाळला जाणारा वेळ.</dd>
-        <dt>अधिक मास</dt><dd>ज्या चांद्र महिन्यात सूर्य राशी बदलत नाही तो जादा महिना.</dd>
-        <dt>दशा (विंशोत्तरी)</dt><dd>१२० वर्षांचं ग्रहांचं कालचक्र, जन्म नक्षत्रावरून सुरू.</dd>
-      </dl>
-      <h2>लक्षात ठेवा</h2>
-      <p>सण "उदय तिथी" नियमाने (सूर्योदयाला असलेली तिथी) दिले आहेत; गणेश चतुर्थी, दसरा, लक्ष्मीपूजन, महाशिवरात्री इ. त्यांच्या ठरलेल्या वेळेच्या (मध्यान्ह, प्रदोष, निशीथ) नियमाने. काही वर्षी छापील पंचांगात एक दिवसाचा फरक येऊ शकतो — महत्त्वाच्या कामासाठी गुरुजींचा सल्ला घ्या.</p>
-      <p class="muted">ग्रहस्थिती: astronomy-engine (MIT परवाना). अयनांश: Swiss Ephemeris च्या व्याख्येनुसार.</p>
-    </div>
+    <div id="infoBody" class="card prose"></div>
   </section>
 </main>
 
@@ -128,6 +109,7 @@
 <script src="kp-engine.js"></script>
 <script src="panchang.js"></script>
 <script src="cities.js"></script>
+<script src="i18n.js"></script>
 <script src="app.js"></script>
 <script src="vrat.js"></script>
 <script src="calendar-export.js"></script>
