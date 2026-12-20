@@ -31,7 +31,6 @@
     out.push(cur);
     return out.join('\r\n ');
   }
-  const minutes = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
   const alarm = (trigger, text) => ['BEGIN:VALARM', 'ACTION:DISPLAY', `TRIGGER:${trigger}`, `DESCRIPTION:${icsText(text)}`, 'END:VALARM'];
 
   function allDay(uid, y, m, d, title, desc, alarms, stamp, url) {
@@ -41,10 +40,14 @@
       `SUMMARY:${icsText(title)}`, `DESCRIPTION:${icsText(desc)}`, 'TRANSP:TRANSPARENT']
       .concat(url ? [`URL:${url}`] : [], ...alarms, ['END:VEVENT']);
   }
-  function timed(uid, start, end, title, desc, alarms, stamp) {
+  function timed(uid, start, end, title, desc, alarms, stamp, url) {
     return ['BEGIN:VEVENT', `UID:${uid}@panchang`, `DTSTAMP:${stamp}`, `DTSTART:${utc(start)}`, `DTEND:${utc(end)}`,
-      `SUMMARY:${icsText(title)}`, `DESCRIPTION:${icsText(desc)}`, 'TRANSP:TRANSPARENT'].concat(...alarms, ['END:VEVENT']);
+      `SUMMARY:${icsText(title)}`, `DESCRIPTION:${icsText(desc)}`, 'TRANSP:TRANSPARENT']
+      .concat(url ? [`URL:${url}`] : [], ...alarms, ['END:VEVENT']);
   }
+  // a local clock time on a civil date at the place, as a Date
+  const localAt = (y, m, d, hhmm, tz) => new Date(Date.UTC(y, m - 1, d, ...hhmm.split(':').map(Number)) - tz * 3600000);
+  const AT_START = 'PT0M';
 
   // ---------- build the file ----------
   async function build(progress) {
@@ -63,8 +66,7 @@
     const endDate = new Date(Date.UTC(t.y + 1, t.m - 1, t.d)); // one year
     const span = days.slice(startIdx).filter((d) => Date.UTC(d.y, d.m - 1, d.d) < endDate.getTime());
     const stamp = utc(new Date());
-    const eveTrig = `-PT${24 * 60 - minutes(cfg.tEve)}M`; // the evening before, at tEve
-    const mornTrig = `PT${minutes(cfg.tMorn)}M`;            // on the day, at tMorn
+    const now = Date.now();
     const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Panchang//Vrat//MR', 'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH', 'X-WR-CALNAME:पंचांग व्रत'];
     let count = 0, last = null;
@@ -84,9 +86,21 @@
       const moon = d.vrats.includes('sankashti') && cfg.sel.includes('sankashti') ? d.moonrise : null;
       if (moon) extra = `चंद्रोदय: ${hm(moon, pl.tz)}`;
       const desc = `${d.month.name} ${d.paksha} ${d.tithi[0].name}. ${extra}\n${pl.name} च्या वेळा, ${APP.methodName()} पद्धत.`;
-      const al = alarm(eveTrig, `उद्या ${title} 🙏 ${extra}`);
-      if (cfg.onMorn) al.push(...alarm(mornTrig, `आज ${title} — उपवास 🙏 ${extra}`));
-      lines.push(...allDay(`vrat-${k}`, d.y, d.m, d.d, `🙏 ${title}`, desc, [al], stamp));
+      // the vrat day itself (no alert), plus the reminders as their own timed entries:
+      // iPhone keeps the alerts of timed entries reliably and shows them on their own day
+      lines.push(...allDay(`vrat-${k}`, d.y, d.m, d.d, `🙏 ${title}`, desc, [], stamp));
+      const eve = localAt(d.y, d.m, d.d - 1, cfg.tEve, pl.tz);
+      if (eve.getTime() > now) {
+        lines.push(...timed(`eve-${k}`, eve, new Date(eve.getTime() + 15 * 60000), `🔔 उद्या ${title} 🙏`,
+          `उद्या उपवास. ${extra} तयारी करून ठेवा.`, [alarm(AT_START, `उद्या ${title} 🙏 ${extra}`)], stamp));
+      }
+      if (cfg.onMorn) {
+        const morn = localAt(d.y, d.m, d.d, cfg.tMorn, pl.tz);
+        if (morn.getTime() > now) {
+          lines.push(...timed(`morn-${k}`, morn, new Date(morn.getTime() + 15 * 60000), `🔔 आज ${title} — उपवास 🙏`,
+            `चहा-नाश्त्याआधी लक्षात ठेवा. ${extra}`, [alarm(AT_START, `आज ${title} — उपवास 🙏 ${extra}`)], stamp));
+        }
+      }
       if (par) {
         lines.push(...timed(`parana-${k}`, par.start, par.end, `${title} — पारणे`,
           'या वेळेत उपवास सोडा (हरिवासर संपल्यानंतर, प्रातःकाळात).', cfg.onBreak ? [alarm('PT0M', `पारण्याची वेळ झाली: ${title}`)] : [], stamp));
@@ -102,9 +116,10 @@
       (PUBLIC_URL ? `\n${PUBLIC_URL}` : '');
     for (const before of [15, 3]) {
       const r = new Date(endDate.getTime() - before * DAY);
-      lines.push(...allDay(`renew-${before}-${endY}${pad(endM)}${pad(endD)}`, r.getUTCFullYear(), r.getUTCMonth() + 1, r.getUTCDate(),
+      const r10 = localAt(r.getUTCFullYear(), r.getUTCMonth() + 1, r.getUTCDate(), '10:00', pl.tz);
+      lines.push(...timed(`renew-${before}-${endY}${pad(endM)}${pad(endD)}`, r10, new Date(r10.getTime() + 15 * 60000),
         '🔔 पंचांग: पुढच्या वर्षाची व्रतं टाका', lastText,
-        [alarm('PT10H', 'पंचांग: पुढच्या वर्षाची व्रतं Calendar मध्ये टाका 🙏')], stamp, PUBLIC_URL));
+        [alarm(AT_START, 'पंचांग: पुढच्या वर्षाची व्रतं Calendar मध्ये टाका 🙏')], stamp, PUBLIC_URL));
     }
     lines.push('END:VCALENDAR');
     return { text: lines.map(fold).join('\r\n') + '\r\n', count, until: `${endY}-${pad(endM)}-${pad(endD)}` };
