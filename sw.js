@@ -1,7 +1,7 @@
 /* Offline support: all app files are cached on first visit; afterwards the app
  * opens from the cache with no internet and refreshes the cache when online.
  * Bump VERSION on every release so phones pick up the new files. */
-const VERSION = 'panchang-v15';
+const VERSION = 'panchang-v16';
 const FILES = [
   './', './index.html', './style.css', './app.js', './vrat.js', './i18n.js', './calendar-export.js', './panchang.js', './kp-engine.js', './cities.js',
   './astronomy.browser.min.js', './manifest.webmanifest',

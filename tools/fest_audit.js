@@ -1,7 +1,7 @@
 // Every named festival should come once a year; also report the old wrong cases.
 const P = require('../panchang.js');
 const pl = { lat: 18.52, lon: 73.86, tz: 5.5 };
-const named = ['gudi','ramnavami','hanuman','akshaya','vatpurnima','ashadhi','gurupurnima','nagpanchami','rakhi','janmashtami','hartalika','ganesh','anant','ghatasthapana','dasara','kojagiri','dhanteras','narak','lakshmi','balipratipada','bhaubeej','kartiki','tripurari','datta','vasant','mahashivratri','holi','makar'];
+const named = ['gudi','ramnavami','hanuman','akshaya','vatpurnima','ashadhi','gurupurnima','nagpanchami','rakhi','janmashtami','hartalika','ganesh','anant','ghatasthapana','dasara','kojagiri','dhanteras','narak','lakshmi','balipratipada','bhaubeej','kartiki','tripurari','datta','vasant','mahashivratri','holi','makar','gopalkala','vasubaras','ganeshjayanti','rathasaptami','bhishmashtami','dhulivandan','rangapanchami','chaitragaur','parashuram','narasimha','buddhapurnima','shanijayanti','rishipanchami','gauriavahan','gauripuja','gaurivisarjan','tulsivivah','champashashthi','gitajayanti'];
 const y0 = +process.argv[2], y1 = +process.argv[3];
 const odd = [];
 const monthly = { sankashti: [], vinayaki: [] };

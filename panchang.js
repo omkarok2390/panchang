@@ -208,10 +208,21 @@
       const lmk = lunarMonth(dt, mode);
       out.at[k] = { t: indexAt('tithi', dt, mode) + 1, idx: lmk.idx, adhik: lmk.adhik };
     }
+    out.nishitaNak = indexAt('nak', new Date(moments.nishita), mode); // Rohini = 3, for Gokulashtami
     if (out.tithi.length > 1) {
       const lmk = lunarMonth(new Date(out.tithi[0].end.getTime() + 60000), mode);
       out.kshayaMonth = { idx: lmk.idx, adhik: lmk.adhik };
     }
+    // which tithis touch the pradosh window (sunset + 2h24m) and the morning (sunrise to midday)
+    const touching = (w0, w1) => out.tithi.filter((x, i) => {
+      const start = i === 0 ? -Infinity : out.tithi[i - 1].end.getTime();
+      return start < w1 && x.end.getTime() > w0;
+    }).map((x) => x.n);
+    out.win = {
+      pradosh: touching(sunset.getTime(), sunset.getTime() + 144 * 60000),
+      morning: touching(sunrise.getTime(), sunrise.getTime() + dayLen / 2),
+    };
+    out.sunriseTithiLen = out.tithi[0].end - sunrise; // ms the sunrise tithi lasts after sunrise
     // tithi at moonrise (for Sankashti)
     if (moonrise) out.moonriseTithi = indexAt('tithi', moonrise, mode) + 1;
     return out;
@@ -227,13 +238,93 @@
     [3, 15, 'gurupurnima'], [4, 5, 'nagpanchami'], [4, 15, 'rakhi'],
     [4, 23, 'janmashtami'], [5, 3, 'hartalika'], [5, 4, 'ganesh', 'madhyahna'],
     [5, 14, 'anant'], [6, 1, 'ghatasthapana'], [6, 10, 'dasara', 'aparahna'],
-    [6, 15, 'kojagiri', 'nishita'], [6, 28, 'dhanteras', 'pradosh'], [6, 29, 'narak'],
+    [6, 15, 'kojagiri', 'nishita'], [6, 27, 'vasubaras', 'pradosh'], [6, 28, 'dhanteras', 'pradosh'], [6, 29, 'narak'],
     [6, 30, 'lakshmi', 'pradosh'], [7, 1, 'balipratipada'], [7, 2, 'bhaubeej'],
     [7, 11, 'kartiki'], [7, 15, 'tripurari'], [8, 15, 'datta', 'pradosh'],
     [10, 5, 'vasant'], [10, 29, 'mahashivratri', 'nishita'], [11, 15, 'holi', 'pradosh'],
+    [10, 4, 'ganeshjayanti', 'madhyahna'], [10, 7, 'rathasaptami'], [10, 8, 'bhishmashtami', 'madhyahna'],
+    [11, 20, 'rangapanchami'], [0, 3, 'chaitragaur'], [1, 3, 'parashuram', 'pradosh'], [1, 14, 'narasimha'],
+    [1, 15, 'buddhapurnima'], [1, 30, 'shanijayanti'], [5, 5, 'rishipanchami', 'madhyahna'], [7, 12, 'tulsivivah'],
+    [8, 6, 'champashashthi'],
   ];
+  // Gauri (Mahalakshmi) in Bhadrapad Shukla: avahan on Anuradha, puja on Jyeshtha, visarjan on Mula
+  // (the nakshatra at sunrise; if it touches no sunrise, the day it begins)
+  const GAURI = [[16, 'gauriavahan'], [17, 'gauripuja'], [18, 'gaurivisarjan']];
+
+  // Rules that need more than "tithi at one moment" (Dharmasindhu, as followed by Date Panchang)
+  const inMonth = (x, mi) => x && x.month.idx === mi && !x.month.adhik;
+  const SPECIAL = {
+    // Lakshmi Pujan, Ashwin Amavasya: the day Amavasya touches pradosh (after sunset).
+    // If it touches pradosh on both days, the second day. If only the first day, but on the
+    // second day Amavasya lasts more than 3.5 prahar (7/8 of daytime) after sunrise, the second day.
+    lakshmi(days, i) {
+      const pv = (x) => x && x.win.pradosh.includes(30);
+      const long = (x) => x && x.tithi[0].n === 30 && x.sunriseTithiLen >= 3.5 * (x.sunset - x.sunrise) / 4;
+      const dd = days[i], prev = days[i - 1], next = days[i + 1], prev2 = days[i - 2];
+      const firstPv = (k) => pv(days[k]) && !pv(days[k - 1]);
+      if (inMonth(dd, 6) && firstPv(i)) return !(next && (pv(next) || long(next)));
+      if (prev && inMonth(prev, 6) && pv(prev) && !pv(prev2)) return pv(dd) || long(dd);
+      // Amavasya in pradosh on neither day (e.g. 2037): the day it is at sunrise
+      const near = [days[i - 2], prev, dd, next, days[i + 2]];
+      return !near.some((x) => x && inMonth(x, 6) && pv(x)) && inMonth(dd, 6) && dd.tithi[0].n === 30 && !(prev && prev.tithi[0].n === 30);
+    },
+    // Gokulashtami, Shravan Krishna Ashtami: the day Ashtami is at midnight (nishita). If the next
+    // day has Ashtami at sunrise and Rohini at midnight (Jayanti yoga) while the first does not, the
+    // next day. If Ashtami is at midnight on no day, the day it is at sunrise.
+    janmashtami(days, i) {
+      const nA = (x) => x && x.at.nishita.t === 23 && x.at.nishita.idx === 4 && !x.at.nishita.adhik;
+      const jayanti = (x) => x && x.tithi[0].n === 23 && inMonth(x, 4) && x.nishitaNak === 3;
+      const dd = days[i], prev = days[i - 1], next = days[i + 1];
+      const firstNA = (k) => nA(days[k]) && !nA(days[k - 1]);
+      if (firstNA(i)) return !(jayanti(next) && days[i].nishitaNak !== 3);
+      if (firstNA(i - 1)) return jayanti(dd) && prev.nishitaNak !== 3;
+      // no midnight Ashtami around: sunrise Ashtami
+      const near = [days[i - 2], prev, dd, next, days[i + 2]];
+      return !near.some(nA) && dd.tithi[0].n === 23 && inMonth(dd, 4) && !(prev && prev.tithi[0].n === 23);
+    },
+    // Narasimha Jayanti, Vaishakh Shukla 14: Chaturdashi in the evening (sayahna);
+    // if in the evening on both days, the second day.
+    narasimha(days, i) {
+      const ev = (x) => x && x.at.pradosh.t === 14 && x.at.pradosh.idx === 1 && !x.at.pradosh.adhik;
+      const dd = days[i], prev = days[i - 1], next = days[i + 1];
+      if (ev(dd)) return !ev(next);
+      return !ev(prev) && !ev(next) && dd.tithi[0].n === 14 && inMonth(dd, 1) && !(prev && prev.tithi[0].n === 14);
+    },
+    // Akshaya Tritiya, Vaishakh Shukla 3: the day Tritiya is in the morning (sunrise to midday).
+    // On both days: the second only if Tritiya lasts 3 muhurta (2h24m) or more after its sunrise.
+    akshaya(days, i) {
+      const am = (x) => x && inMonth(x, 1) && x.win.morning.includes(3);
+      const strong = (x) => x && x.tithi[0].n === 3 && x.sunriseTithiLen >= 144 * 60000;
+      const dd = days[i], prev = days[i - 1], next = days[i + 1];
+      if (am(dd) && !am(prev)) return !(am(next) && strong(next));
+      if (am(prev) && !am(days[i - 2]) && am(dd)) return strong(dd);
+      return false;
+    },
+  };
+
+  // Ekadashi (Smarta, as in Date/Drik panchangs): the fast must be followed by a parana in Dwadashi.
+  //  - Ekadashi at two sunrises: fast on the second day if Dwadashi is at the next sunrise, else the first.
+  //  - Ekadashi at one sunrise: that day if Dwadashi is at the next sunrise, else the day before
+  //    (the day Ekadashi began), so the parana still falls in Dwadashi.
+  //  - Ekadashi at no sunrise (kshaya): the day it begins.
+  function ekadashiDays(days) {
+    const chosen = new Map(); // index -> ekadashi tithi (11 or 26)
+    const atRise = (x, n) => x && x.tithi[0].n === n;
+    days.forEach((dd, i) => {
+      for (const E of [11, 26]) {
+        if (atRise(dd, E) && !atRise(days[i - 1], E)) {
+          if (atRise(days[i + 1], E)) chosen.set(atRise(days[i + 2], E + 1) ? i + 1 : i, E);
+          else chosen.set(atRise(days[i + 1], E + 1) ? i : i - 1, E);
+        } else if (!atRise(dd, E) && dd.tithi.some((x, k) => k > 0 && x.n === E && x.end < dd.nextSunrise)) {
+          chosen.set(i, E); // kshaya
+        }
+      }
+    });
+    return chosen;
+  }
 
   function festivals(days) {
+    const ek = ekadashiDays(days);
     days.forEach((dd, i) => {
       const prev = days[i - 1], next = days[i + 1];
       const list = [];
@@ -246,28 +337,42 @@
       const repeat = prev && prev.tithi[0].n === dd.tithi[0].n; // vriddhi: second sunrise of the same tithi
       for (const { t, mon } of ts) {
         if (repeat && t === dd.tithi[0].n) continue;
-        if (t === 11 || t === 26) vr.add('ekadashi');
         if (t === 15) vr.add('purnima');
         if (t === 30) vr.add('amavasya');
         // a named festival on this tithi (by any rule) replaces the plain name
+        if (t === 11 || t === 26) continue; // Ekadashi has its own rule below
         const named = !mon.adhik && FEST.some(([mi, ti]) => mi === mon.idx && ti === t);
         if (!mon.adhik) {
-          for (const [mi, ti, name, rule] of FEST) if (!rule && mi === mon.idx && ti === t) { add(name); vr.add('festival'); }
+          for (const [mi, ti, name, rule] of FEST) if (!rule && !SPECIAL[name] && mi === mon.idx && ti === t) { add(name); vr.add('festival'); }
         }
-        if (!named && (t === 11 || t === 26)) add('ekadashi');
         if (!named && t === 15) add('purnima');
         if (!named && t === 30) add('amavasya');
       }
       // other times of day: the first day whose chosen moment falls in the tithi
       // If in some year the tithi is never running at that moment (it begins after it one
       // day and ends before it the next), fall back to the sunrise tithi.
+      if (ek.has(i)) {
+        vr.add('ekadashi');
+        const E = ek.get(i), mon = dd.month;
+        add(!mon.adhik && E === 11 && mon.idx === 3 ? 'ashadhi' : !mon.adhik && E === 11 && mon.idx === 7 ? 'kartiki' : 'ekadashi');
+        if (!mon.adhik && E === 11 && mon.idx === 8) add('gitajayanti'); // Mokshada Ekadashi
+      }
+      if (inMonth(dd, 5) && dd.tithi[0].n <= 15) {
+        for (const [nk, name] of GAURI) {
+          const atRise = dd.nak[0].n === nk && !(prev && prev.nak[0].n === nk); // first sunrise only
+          const kshaya = dd.nak.some((x, k) => k > 0 && x.n === nk && x.end < dd.nextSunrise);
+          if (atRise || kshaya) add(name);
+        }
+      }
+      if (dd.tithi[0].n === 30 && dd.weekday === 1 && !repeat) add('somavati');
       const udaya = (ti, mi) => ts.some((x) => x.t === ti && (mi === undefined || (x.mon.idx === mi && !x.mon.adhik))) &&
         !(repeat && dd.tithi[0].n === ti && ts.length === 1);
       for (const [mi, ti, name, rule] of FEST) {
-        if (!rule) continue;
+        if (!rule || SPECIAL[name]) continue;
         const ok = (x) => x && x.at[rule].t === ti && x.at[rule].idx === mi && !x.at[rule].adhik;
         if ((ok(dd) && !ok(prev)) || (!ok(prev) && !ok(dd) && !ok(next) && udaya(ti, mi))) { add(name); vr.add('festival'); }
       }
+      for (const name in SPECIAL) if (SPECIAL[name](days, i)) { add(name); vr.add('festival'); }
       // monthly vrats judged at another time of day: first day the moment falls in the tithi
       const hit = (x, rule, tset) => x && tset.includes(x.at[rule].t);
       const first = (rule, tset) => (hit(dd, rule, tset) && !hit(prev, rule, tset)) ||
@@ -288,6 +393,12 @@
       if (sk && sk.rashi === 9) vr.add('festival');
       dd.festivals = list;
       dd.vrats = Array.from(vr);
+    });
+    // the day after: Gopalkala (Dahi Handi) after Gokulashtami, Dhulivandan after Holi
+    days.forEach((dd, i) => {
+      const p = days[i - 1];
+      if (p && p.festivals.includes('janmashtami')) dd.festivals.push('gopalkala');
+      if (p && p.festivals.includes('holi')) dd.festivals.push('dhulivandan');
     });
     return days;
   }
@@ -331,14 +442,17 @@
     const n = new Date(Date.UTC(y, m, 0)).getUTCDate();
     const days = [];
     // day before the 1st, so repeats and sankashti at the month edge are known
-    const pd = new Date(Date.UTC(y, m - 1, 0));
+    const pd = new Date(Date.UTC(y, m - 1, 0)), pd2 = new Date(Date.UTC(y, m - 1, -1));
     const prev = day(pd.getUTCFullYear(), pd.getUTCMonth() + 1, pd.getUTCDate(), place, mode);
-    const all = [prev];
+    const prev2 = day(pd2.getUTCFullYear(), pd2.getUTCMonth() + 1, pd2.getUTCDate(), place, mode);
+    const all = [prev2, prev];
     for (let d = 1; d <= n; d++) all.push(day(y, m, d, place, mode));
-    const nd = new Date(Date.UTC(y, m - 1, n + 1));
-    all.push(day(nd.getUTCFullYear(), nd.getUTCMonth() + 1, nd.getUTCDate(), place, mode));
+    for (const k of [1, 2]) {
+      const nd = new Date(Date.UTC(y, m - 1, n + k));
+      all.push(day(nd.getUTCFullYear(), nd.getUTCMonth() + 1, nd.getUTCDate(), place, mode));
+    }
     festivals(all);
-    return all.slice(1, -1);
+    return all.slice(2, -2);
   }
 
   const DEVA = '०१२३४५६७८९';
