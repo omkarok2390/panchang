@@ -1,0 +1,17 @@
+{
+  "name": "पंचांग",
+  "short_name": "पंचांग",
+  "description": "कोणत्याही महिन्याचं, कोणत्याही वर्षाचं पंचांग आणि कुंडली — पारंपरिक व KP पद्धत",
+  "lang": "mr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fbf6ef",
+  "theme_color": "#9c2a12",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "appId": "com.omkar.panchang",
+  "appName": "पंचांग",
+  "webDir": "www",
+  "plugins": {
+    "LocalNotifications": { "smallIcon": "ic_stat_vrat", "iconColor": "#9c2a12" }
+  }
+}

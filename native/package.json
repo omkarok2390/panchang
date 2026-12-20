@@ -1,0 +1,15 @@
+{
+  "name": "panchang-native",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "copy-web": "rm -rf www && mkdir www && cp -r ../index.html ../style.css ../app.js ../vrat.js ../calendar-export.js ../panchang.js ../kp-engine.js ../cities.js ../astronomy.browser.min.js ../manifest.webmanifest ../icons ../fonts www/"
+  },
+  "dependencies": {
+    "@capacitor/android": "6.2.1",
+    "@capacitor/cli": "6.2.1",
+    "@capacitor/core": "6.2.1",
+    "@capacitor/local-notifications": "6.1.2",
+    "@capacitor/preferences": "6.0.3"
+  }
+}

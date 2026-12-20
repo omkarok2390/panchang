@@ -1,0 +1,11 @@
+native/node_modules/
+native/www/
+native/android/.gradle/
+native/android/build/
+native/android/app/build/
+native/android/local.properties
+native/android/capacitor-cordova-android-plugins/
+native/android/app/src/main/assets/public/
+tools/node_modules/
+*.apk
+__pycache__/

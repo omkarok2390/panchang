@@ -1,0 +1,337 @@
+/* Panchang engine: daily panchang for any date and place, month by month.
+ * Works in the browser (global `PANCHANG`) and in Node (module.exports).
+ * Needs astronomy-engine and kp-engine.js (for the ayanamsa).
+ *
+ * Methods ("paddhati"):
+ *   'lahiri' - traditional Indian panchang (Chitrapaksha / Lahiri ayanamsa)
+ *   'kp'     - Krishnamurti Paddhati (KP ayanamsa)
+ * Tithi and karana do not depend on the ayanamsa (they use Moon minus Sun),
+ * so both methods give the same tithi; nakshatra, yoga and rashi times differ
+ * by a few minutes.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory(require('astronomy-engine'), require('./kp-engine.js'));
+  } else {
+    root.PANCHANG = factory(root.Astronomy, root.KP);
+  }
+})(typeof self !== 'undefined' ? self : this, function (A, KP) {
+  'use strict';
+
+  const norm = (x) => ((x % 360) + 360) % 360;
+  const HOUR = 3600000, DAY = 86400000;
+
+  const TITHI = ['प्रतिपदा', 'द्वितीया', 'तृतीया', 'चतुर्थी', 'पंचमी', 'षष्ठी', 'सप्तमी', 'अष्टमी',
+    'नवमी', 'दशमी', 'एकादशी', 'द्वादशी', 'त्रयोदशी', 'चतुर्दशी', 'पौर्णिमा'];
+  const tithiName = (t) => (t === 30 ? 'अमावास्या' : TITHI[(t - 1) % 15]); // t = 1..30
+  const NAKSHATRA = ['अश्विनी', 'भरणी', 'कृत्तिका', 'रोहिणी', 'मृगशीर्ष', 'आर्द्रा', 'पुनर्वसू',
+    'पुष्य', 'आश्लेषा', 'मघा', 'पूर्वा फाल्गुनी', 'उत्तरा फाल्गुनी', 'हस्त', 'चित्रा', 'स्वाती',
+    'विशाखा', 'अनुराधा', 'ज्येष्ठा', 'मूळ', 'पूर्वाषाढा', 'उत्तराषाढा', 'श्रवण', 'धनिष्ठा',
+    'शततारका', 'पूर्वा भाद्रपदा', 'उत्तरा भाद्रपदा', 'रेवती'];
+  const YOGA = ['विष्कंभ', 'प्रीती', 'आयुष्मान', 'सौभाग्य', 'शोभन', 'अतिगंड', 'सुकर्मा', 'धृती',
+    'शूल', 'गंड', 'वृद्धी', 'ध्रुव', 'व्याघात', 'हर्षण', 'वज्र', 'सिद्धी', 'व्यतीपात', 'वरीयान',
+    'परिघ', 'शिव', 'सिद्ध', 'साध्य', 'शुभ', 'शुक्ल', 'ब्रह्म', 'ऐंद्र', 'वैधृती'];
+  const KARANA = ['किंस्तुघ्न', 'बव', 'बालव', 'कौलव', 'तैतिल', 'गरज', 'वणिज', 'विष्टी (भद्रा)',
+    'शकुनी', 'चतुष्पाद', 'नाग'];
+  const karanaName = (k) => KARANA[k === 0 ? 0 : k >= 57 ? k - 49 : ((k - 1) % 7) + 1]; // k = 0..59
+  const RASHI = ['मेष', 'वृषभ', 'मिथुन', 'कर्क', 'सिंह', 'कन्या', 'तूळ', 'वृश्चिक', 'धनु',
+    'मकर', 'कुंभ', 'मीन'];
+  const MONTH = ['चैत्र', 'वैशाख', 'ज्येष्ठ', 'आषाढ', 'श्रावण', 'भाद्रपद', 'आश्विन', 'कार्तिक',
+    'मार्गशीर्ष', 'पौष', 'माघ', 'फाल्गुन'];
+  const RITU = ['वसंत', 'ग्रीष्म', 'वर्षा', 'शरद', 'हेमंत', 'शिशिर'];
+  const VAAR = ['रविवार', 'सोमवार', 'मंगळवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'];
+  const SAMVATSAR = ['प्रभव', 'विभव', 'शुक्ल', 'प्रमोद', 'प्रजापती', 'अंगिरा', 'श्रीमुख', 'भाव',
+    'युवा', 'धाता', 'ईश्वर', 'बहुधान्य', 'प्रमाथी', 'विक्रम', 'वृष', 'चित्रभानू', 'सुभानू', 'तारण',
+    'पार्थिव', 'व्यय', 'सर्वजित', 'सर्वधारी', 'विरोधी', 'विकृती', 'खर', 'नंदन', 'विजय', 'जय',
+    'मन्मथ', 'दुर्मुख', 'हेमलंबी', 'विलंबी', 'विकारी', 'शार्वरी', 'प्लव', 'शुभकृत', 'शोभकृत',
+    'क्रोधी', 'विश्वावसू', 'पराभव', 'प्लवंग', 'कीलक', 'सौम्य', 'साधारण', 'विरोधकृत', 'परिधावी',
+    'प्रमादी', 'आनंद', 'राक्षस', 'नल', 'पिंगल', 'कालयुक्त', 'सिद्धार्थी', 'रौद्र', 'दुर्मती',
+    'दुंदुभी', 'रुधिरोद्गारी', 'रक्ताक्षी', 'क्रोधन', 'अक्षय'];
+  // Rahu kaal: which eighth of the daytime, by weekday (Sun..Sat), 1-based
+  const RAHU_PART = [8, 2, 7, 5, 6, 4, 3];
+  const YAMA_PART = [5, 4, 3, 2, 1, 7, 6];
+  const GULIKA_PART = [7, 6, 5, 4, 3, 2, 1];
+
+  // ---- Sidereal Sun and Moon ---------------------------------------------
+  function sunMoon(date, mode) {
+    const time = A.MakeTime(date);
+    const ay = KP.ayanamsa(time.tt + 2451545.0, mode) + KP.nutationAndObliquity(time).dpsi;
+    return { sun: norm(A.SunPosition(time).elon - ay), moon: norm(A.EclipticGeoMoon(time).lon - ay) };
+  }
+
+  // Angle-type elements: value (deg) and span (deg) of one unit
+  const ELEMENTS = {
+    tithi: { span: 12, val: (p) => norm(p.moon - p.sun) },
+    karana: { span: 6, val: (p) => norm(p.moon - p.sun) },
+    nak: { span: 360 / 27, val: (p) => p.moon },
+    yoga: { span: 360 / 27, val: (p) => norm(p.sun + p.moon) },
+    rashi: { span: 30, val: (p) => p.moon },
+    sunRashi: { span: 30, val: (p) => p.sun },
+  };
+
+  // index of the element at `date`
+  function indexAt(el, date, mode) {
+    const e = ELEMENTS[el];
+    return Math.floor(e.val(sunMoon(date, mode)) / e.span + 1e-12) % Math.round(360 / e.span);
+  }
+
+  // time when the element that is running at `date` ends (Newton on the angle)
+  function endOf(el, date, mode) {
+    const e = ELEMENTS[el];
+    const v0 = e.val(sunMoon(date, mode));
+    const target = (Math.floor(v0 / e.span) + 1) * e.span;
+    let t = date.getTime();
+    for (let i = 0; i < 12; i++) {
+      const v = e.val(sunMoon(new Date(t), mode));
+      const diff = ((target - v + 540) % 360) - 180;
+      if (Math.abs(diff) < 1e-6) break;
+      const v2 = e.val(sunMoon(new Date(t + HOUR), mode));
+      const rate = (((v2 - v + 540) % 360) - 180) / HOUR; // deg per ms
+      t += diff / rate;
+    }
+    return new Date(t);
+  }
+
+  // all elements running between t0 and t1: [{ idx, end }] (last one ends after t1)
+  function spans(el, t0, t1, mode) {
+    const n = Math.round(360 / ELEMENTS[el].span);
+    const out = [];
+    let t = t0;
+    for (let guard = 0; guard < 8; guard++) {
+      const idx = indexAt(el, new Date(t.getTime() + 1000), mode); // a second in, past the boundary
+      const end = endOf(el, new Date(t.getTime() + 1000), mode);
+      out.push({ idx: idx % n, end });
+      if (end >= t1) break;
+      t = end;
+    }
+    return out;
+  }
+
+  // ---- Rise / set ---------------------------------------------------------
+  function riseSet(body, obs, dir, from, days) {
+    try {
+      const r = A.SearchRiseSet(body, obs, dir, from, days);
+      return r ? r.date : null;
+    } catch (e) { return null; }
+  }
+
+  // ---- Lunar month (amanta, as in Maharashtra) ---------------------------
+  // new moon number k (k = 0: 6 Jan 2000), cached
+  const SYN = 29.530588853 * DAY, NM0 = Date.UTC(2000, 0, 6, 18, 14);
+  const nmCache = new Map();
+  function newMoon(k) {
+    if (!nmCache.has(k)) nmCache.set(k, A.SearchMoonPhase(0, new Date(NM0 + k * SYN - 3 * DAY), 6).date);
+    return nmCache.get(k);
+  }
+  // number of the last new moon at or before date
+  function lunation(date) {
+    let k = Math.floor((date.getTime() - NM0) / SYN);
+    while (newMoon(k + 1) <= date) k++;
+    while (newMoon(k) > date) k--;
+    return k;
+  }
+  const sunSignCache = new Map();
+  function sunSignAtNewMoon(k, mode) {
+    const key = k + mode;
+    if (!sunSignCache.has(key)) sunSignCache.set(key, Math.floor(sunMoon(newMoon(k), mode).sun / 30));
+    return sunSignCache.get(key);
+  }
+
+  // Month name: the Sun's rashi at the new moon that starts the month, + 1
+  // (Sun in Meena -> Chaitra). No sankranti during the month -> Adhik.
+  function lunarMonth(date, mode) {
+    const k = lunation(date);
+    const r0 = sunSignAtNewMoon(k, mode), r1 = sunSignAtNewMoon(k + 1, mode);
+    return { idx: (r0 + 1) % 12, adhik: r0 === r1, start: newMoon(k), end: newMoon(k + 1) };
+  }
+
+  // ---- One day -----------------------------------------------------------
+  // y, m, d: civil date at the place; place: { lat, lon, tz }
+  function day(y, m, d, place, mode) {
+    const { lat, lon, tz } = place;
+    const obs = new A.Observer(lat, lon, 0);
+    const midnight = new Date(Date.UTC(y, m - 1, d) - tz * HOUR);
+    const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+    const sunrise = riseSet(A.Body.Sun, obs, +1, midnight, 1) || new Date(midnight.getTime() + 6 * HOUR);
+    const sunset = riseSet(A.Body.Sun, obs, -1, sunrise, 1) || new Date(midnight.getTime() + 18 * HOUR);
+    const nextMidnight = new Date(midnight.getTime() + DAY);
+    const nextSunrise = riseSet(A.Body.Sun, obs, +1, nextMidnight, 1) || new Date(sunrise.getTime() + DAY);
+    let moonrise = riseSet(A.Body.Moon, obs, +1, midnight, 1);
+    if (moonrise && moonrise >= nextMidnight) moonrise = null;
+    let moonset = riseSet(A.Body.Moon, obs, -1, midnight, 1);
+    if (moonset && moonset >= nextMidnight) moonset = null;
+
+    const p = sunMoon(sunrise, mode);
+    const out = {
+      y, m, d, weekday, vaar: VAAR[weekday], sunrise, sunset, nextSunrise, moonrise, moonset,
+      tithi: spans('tithi', sunrise, nextSunrise, mode).map((s) => ({ n: s.idx + 1, name: tithiName(s.idx + 1), end: s.end })),
+      nak: spans('nak', sunrise, nextSunrise, mode).map((s) => ({ n: s.idx, name: NAKSHATRA[s.idx], end: s.end })),
+      yoga: spans('yoga', sunrise, nextSunrise, mode).map((s) => ({ n: s.idx, name: YOGA[s.idx], end: s.end })),
+      karana: spans('karana', sunrise, nextSunrise, mode).map((s) => ({ n: s.idx, name: karanaName(s.idx), end: s.end })),
+      moonRashi: spans('rashi', sunrise, nextSunrise, mode).map((s) => ({ n: s.idx, name: RASHI[s.idx], end: s.end })),
+      sunRashi: { n: Math.floor(p.sun / 30), name: RASHI[Math.floor(p.sun / 30)] },
+    };
+    // Sankranti: the Sun enters a new rashi during this civil day
+    const sr0 = Math.floor(sunMoon(midnight, mode).sun / 30);
+    const sr1 = Math.floor(sunMoon(nextMidnight, mode).sun / 30);
+    if (sr0 !== sr1) out.sankranti = { rashi: sr1, name: RASHI[sr1], time: endOf('sunRashi', midnight, mode) };
+
+    // paksha and tithi number at sunrise (udaya tithi)
+    const t = out.tithi[0].n;
+    out.paksha = t <= 15 ? 'शुक्ल' : 'कृष्ण';
+    out.tithiShort = (t <= 15 ? 'शु.' : 'कृ.') + ' ' + toDeva(t === 15 ? 15 : t === 30 ? 30 : ((t - 1) % 15) + 1);
+
+    const lm = lunarMonth(sunrise, mode);
+    out.month = { idx: lm.idx, adhik: lm.adhik, name: (lm.adhik ? 'अधिक ' : '') + MONTH[lm.idx] };
+    out.ritu = RITU[Math.floor(lm.idx / 2)];
+    out.ayana = (out.sunRashi.n >= 9 || out.sunRashi.n <= 2) ? 'उत्तरायण' : 'दक्षिणायन';
+    // Shaka year starts at (nija) Chaitra shukla pratipada
+    const before = (m <= 4 && lm.idx >= 8) || (lm.idx === 0 && lm.adhik);
+    out.shaka = y - (before ? 79 : 78);
+    out.samvatsar = SAMVATSAR[(out.shaka + 11) % 60];
+
+    // Rahu kaal etc: eighths of the daytime
+    const part = (sunset - sunrise) / 8;
+    const seg = (k) => ({ start: new Date(sunrise.getTime() + (k - 1) * part), end: new Date(sunrise.getTime() + k * part) });
+    out.rahu = seg(RAHU_PART[weekday]);
+    out.yamaganda = seg(YAMA_PART[weekday]);
+    out.gulika = seg(GULIKA_PART[weekday]);
+    // tithi and month at the moments festivals are judged by
+    const dayLen = sunset - sunrise, night = nextSunrise - sunset;
+    const moments = {
+      madhyahna: sunrise.getTime() + dayLen / 2, aparahna: sunrise.getTime() + dayLen * 0.7,
+      pradosh: sunset.getTime() + 48 * 60000, nishita: sunset.getTime() + night / 2,
+    };
+    out.at = {};
+    for (const k in moments) {
+      const dt = new Date(moments[k]);
+      const lmk = lunarMonth(dt, mode);
+      out.at[k] = { t: indexAt('tithi', dt, mode) + 1, idx: lmk.idx, adhik: lmk.adhik };
+    }
+    if (out.tithi.length > 1) {
+      const lmk = lunarMonth(new Date(out.tithi[0].end.getTime() + 60000), mode);
+      out.kshayaMonth = { idx: lmk.idx, adhik: lmk.adhik };
+    }
+    // tithi at moonrise (for Sankashti)
+    if (moonrise) out.moonriseTithi = indexAt('tithi', moonrise, mode) + 1;
+    return out;
+  }
+
+  // ---- Festivals (udaya tithi rule; a few use another time of day) -------
+  // [month idx, tithi 1..30, name, time of day the tithi must hold]
+  // sunrise = udaya tithi; madhyahna = midday; aparahna = afternoon;
+  // pradosh = evening after sunset; nishita = midnight
+  const FEST = [
+    [0, 1, 'गुढीपाडवा'], [0, 9, 'श्रीराम नवमी', 'madhyahna'], [0, 15, 'हनुमान जयंती'],
+    [1, 3, 'अक्षय्य तृतीया'], [2, 15, 'वटपौर्णिमा'], [3, 11, 'आषाढी एकादशी'],
+    [3, 15, 'गुरुपौर्णिमा'], [4, 5, 'नागपंचमी'], [4, 15, 'नारळी पौर्णिमा / रक्षाबंधन'],
+    [4, 23, 'गोकुळाष्टमी', 'nishita'], [5, 3, 'हरितालिका'], [5, 4, 'श्री गणेश चतुर्थी', 'madhyahna'],
+    [5, 14, 'अनंत चतुर्दशी'], [6, 1, 'घटस्थापना (नवरात्र)'], [6, 10, 'विजयादशमी (दसरा)', 'aparahna'],
+    [6, 15, 'कोजागरी पौर्णिमा', 'nishita'], [6, 28, 'धनत्रयोदशी', 'pradosh'], [6, 29, 'नरक चतुर्दशी'],
+    [6, 30, 'लक्ष्मीपूजन', 'pradosh'], [7, 1, 'बलिप्रतिपदा (पाडवा)'], [7, 2, 'भाऊबीज'],
+    [7, 11, 'कार्तिकी एकादशी'], [7, 15, 'त्रिपुरारी पौर्णिमा'], [8, 15, 'दत्त जयंती', 'pradosh'],
+    [10, 5, 'वसंत पंचमी'], [10, 29, 'महाशिवरात्री', 'nishita'], [11, 15, 'होळी', 'pradosh'],
+  ];
+
+  function festivals(days) {
+    days.forEach((dd, i) => {
+      const prev = days[i - 1];
+      const list = [];
+      const add = (x) => { if (!list.includes(x)) list.push(x); };
+      const vr = new Set(); // vrat keys for reminders
+      // sunrise rule: the tithi at sunrise, plus a kshaya tithi that never sees a sunrise
+      // (it is kept on the day it starts, with the month running at its start)
+      const ts = [{ t: dd.tithi[0].n, mon: dd.month }];
+      if (dd.tithi.length > 1 && dd.tithi[1].end < dd.nextSunrise) ts.push({ t: dd.tithi[1].n, mon: dd.kshayaMonth });
+      const repeat = prev && prev.tithi[0].n === dd.tithi[0].n; // vriddhi: second sunrise of the same tithi
+      for (const { t, mon } of ts) {
+        if (repeat && t === dd.tithi[0].n) continue;
+        if (t === 11 || t === 26) vr.add('ekadashi');
+        if (t === 15) vr.add('purnima');
+        if (t === 30) vr.add('amavasya');
+        // a named festival on this tithi (by any rule) replaces the plain name
+        const named = !mon.adhik && FEST.some(([mi, ti]) => mi === mon.idx && ti === t);
+        if (!mon.adhik) {
+          for (const [mi, ti, name, rule] of FEST) if (!rule && mi === mon.idx && ti === t) { add(name); vr.add('festival'); }
+        }
+        if (!named && (t === 11 || t === 26)) add('एकादशी');
+        if (!named && t === 15) add('पौर्णिमा');
+        if (!named && t === 30) add('अमावास्या');
+      }
+      // other times of day: the first day whose chosen moment falls in the tithi
+      for (const [mi, ti, name, rule] of FEST) {
+        if (!rule) continue;
+        const ok = (x) => x && x.at[rule].t === ti && x.at[rule].idx === mi && !x.at[rule].adhik;
+        if (ok(dd) && !ok(prev)) { add(name); vr.add('festival'); }
+      }
+      // monthly vrats judged at another time of day: first day the moment falls in the tithi
+      const first = (rule, tset) => tset.includes(dd.at[rule].t) && !(prev && tset.includes(prev.at[rule].t));
+      if (first('madhyahna', [4])) { vr.add('vinayaki'); if (!list.some((x) => x.includes('गणेश'))) add('विनायकी चतुर्थी'); }
+      if (first('pradosh', [13, 28])) { vr.add('pradosh'); add(dd.weekday === 1 ? 'सोम प्रदोष' : dd.weekday === 6 ? 'शनि प्रदोष' : 'प्रदोष'); }
+      if (first('nishita', [29])) { vr.add('shivratri'); if (!list.includes('महाशिवरात्री')) add('मासिक शिवरात्री'); }
+      if (dd.moonriseTithi === 19 && !(prev && prev.moonriseTithi === 19)) {
+        add(dd.weekday === 2 ? 'अंगारकी संकष्टी चतुर्थी' : 'संकष्टी चतुर्थी');
+        vr.add('sankashti');
+      }
+      if (dd.sankranti) add(dd.sankranti.rashi === 9 ? 'मकर संक्रांत' : dd.sankranti.name + ' संक्रांत');
+      if (dd.sankranti && dd.sankranti.rashi === 9) vr.add('festival');
+      dd.festivals = list;
+      dd.vrats = Array.from(vr);
+    });
+    return days;
+  }
+
+  // ---- Ekadashi parana (breaking the fast) --------------------------------
+  // On the next day, after sunrise and after Hari Vasara (first quarter of
+  // Dvadashi); preferably in Pratahkal (first fifth of the day), else after Madhyahna.
+  function parana(dEk, dNext, mode) {
+    const ek = dEk.tithi.find((x) => x.n === 11 || x.n === 26) ||
+      dNext.tithi.find((x) => x.n === 11 || x.n === 26);
+    if (!ek) return null;
+    let ekEnd = ek.end;
+    if (dNext.tithi[0].n === ek.n) ekEnd = dNext.tithi[0].end; // ekadashi also at next sunrise
+    const dvEnd = endOf('tithi', new Date(ekEnd.getTime() + 60000), mode);
+    const hvEnd = new Date(ekEnd.getTime() + (dvEnd - ekEnd) / 4);
+    const sr = dNext.sunrise.getTime(), len = dNext.sunset - dNext.sunrise;
+    const pratahEnd = sr + len / 5;
+    let start = Math.max(sr, hvEnd.getTime()), end;
+    if (start < pratahEnd) {
+      end = dvEnd.getTime() > start && dvEnd.getTime() < pratahEnd ? dvEnd.getTime() : pratahEnd;
+    } else {
+      start = Math.max(start, sr + (3 * len) / 5);
+      end = Math.min(dNext.sunset.getTime(), dvEnd.getTime() > start ? dvEnd.getTime() : dNext.sunset.getTime());
+    }
+    return { start: new Date(start), end: new Date(end), hariVasaraEnd: hvEnd, dvadashiEnd: dvEnd };
+  }
+
+  // ---- Days from a date for n days (with festivals and vrats) ------------
+  function range(y, m, d, n, place, mode) {
+    const out = [];
+    let cy = y, cm = m;
+    while (out.length < n + d + 1) {
+      out.push(...month(cy, cm, place, mode));
+      cm++; if (cm > 12) { cm = 1; cy++; }
+    }
+    return out.slice(d - 1, d - 1 + n + 1); // one extra day, for parana
+  }
+
+  // ---- A whole month -----------------------------------------------------
+  function month(y, m, place, mode) {
+    const n = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const days = [];
+    // day before the 1st, so repeats and sankashti at the month edge are known
+    const pd = new Date(Date.UTC(y, m - 1, 0));
+    const prev = day(pd.getUTCFullYear(), pd.getUTCMonth() + 1, pd.getUTCDate(), place, mode);
+    const all = [prev];
+    for (let d = 1; d <= n; d++) all.push(day(y, m, d, place, mode));
+    festivals(all);
+    all.shift();
+    return all;
+  }
+
+  const DEVA = '०१२३४५६७८९';
+  function toDeva(x) { return String(x).replace(/[0-9]/g, (c) => DEVA[c]); }
+
+  return { day, month, range, parana, sunMoon, lunarMonth, indexAt, endOf, toDeva, tithiName,
+    TITHI, NAKSHATRA, YOGA, KARANA, RASHI, MONTH, VAAR, SAMVATSAR, RITU };
+});
