@@ -70,7 +70,8 @@
     document.querySelectorAll('.tab').forEach((s) => (s.hidden = s.id !== 'tab-' + b.dataset.tab));
     store.set('tab', b.dataset.tab);
   }));
-  const startTab = document.querySelector(`.tabs button[data-tab="${store.get('tab', 'month')}"]`);
+  // always open on the पंचांग (month) tab, not the last one used
+  const startTab = document.querySelector('.tabs button[data-tab="month"]');
   if (startTab) startTab.click();
 
   // ---------- names and time formatting ----------

@@ -1,7 +1,7 @@
 /* Android APK (not from Play Store): on open, read version.json from the website and, if a newer
  * APK is out, show a small banner with a download button. Play Store installs update themselves. */
 (() => {
-  const WEB_VERSION = '1.2.1';   // bump together with versionName in native/android/app/build.gradle
+  const WEB_VERSION = '1.2.2';   // bump together with versionName in native/android/app/build.gradle
   const cap = window.Capacitor;
   if (!(cap && cap.isNativePlatform && cap.isNativePlatform())) {
     // website / iPhone: show the web files' version at the bottom of the info tab

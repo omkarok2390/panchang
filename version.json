@@ -1,10 +1,10 @@
 {
-  "versionCode": 4,
-  "versionName": "1.2.1",
+  "versionCode": 5,
+  "versionName": "1.2.2",
   "url": "https://github.com/omkarok2390/panchang/releases/latest/download/Panchang.apk",
   "notes": {
-    "mr": "चाचणी अपडेट: रात्री 10:10 ची चाचणी सूचना. व्रताच्या सूचना अचूक वेळेवर, आवृत्ती माहिती टॅबमध्ये.",
-    "hi": "परीक्षण अपडेट: रात 10:10 की परीक्षण सूचना। व्रत सूचनाएँ ठीक समय पर।",
-    "en": "Test update: 10:10 pm test reminder. Vrat reminders at the exact time."
+    "mr": "ॲप उघडल्यावर आता नेहमी पंचांग पान दिसेल.",
+    "hi": "ऐप खोलने पर अब हमेशा पंचांग पेज दिखेगा।",
+    "en": "The app now always opens on the Panchang page."
   }
 }
